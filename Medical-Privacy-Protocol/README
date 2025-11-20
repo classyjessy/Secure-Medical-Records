@@ -1,0 +1,370 @@
+# SecureHealth Clinical Data Management Smart Contract
+
+## Overview
+
+SecureHealth is a comprehensive blockchain-based solution for secure clinical data sharing between healthcare institutions. Built on the Stacks blockchain using Clarity smart contract language, it ensures patient privacy, consent management, and regulatory compliance (HIPAA-compliant protocols).
+
+## Features
+
+### Core Functionality
+
+- **Patient Registration & Management**: Secure patient identity management with privacy controls
+- **Healthcare Provider Registry**: Verification and management of licensed medical institutions
+- **Clinical Data Repository**: Encrypted medical record storage with sensitivity levels
+- **Consent Management System**: Granular patient authorization for data access
+- **Audit Trail**: Comprehensive logging of all data access and modifications
+- **Emergency Controls**: Emergency revocation capabilities for patient safety
+
+## Architecture
+
+### Data Structures
+
+#### 1. Patient Registry
+Stores verified patient information including:
+- Wallet principal (blockchain identity)
+- Patient full name
+- Birth date timestamp
+- Registration block height
+- Account status
+- Privacy settings (0-3 levels)
+
+#### 2. Healthcare Provider Registry
+Licensed medical institutions with:
+- Institution wallet
+- Institution name
+- Medical license identifier
+- Verification status
+- Operational status
+- Specialization codes (up to 5)
+
+#### 3. Clinical Data Repository
+Medical records containing:
+- Patient identifier
+- Attending provider identifier
+- Data content hash (encrypted)
+- Medical data category
+- Record creation timestamp
+- Encryption status
+- Additional metadata
+- Data sensitivity level (0-4)
+
+#### 4. Consent Registry
+Patient authorization records with:
+- Authorization granted status
+- Consent granted timestamp
+- Consent expiration timestamp
+- Permitted data categories (up to 10)
+- Revocable status
+- Consent scope level (0-3)
+
+#### 5. Audit Trail System
+Complete access logs including:
+- Subject patient identifier
+- Accessing provider identifier
+- Accessed clinical record identifier
+- Access event timestamp
+- Operation performed
+- Access result status
+
+## Error Codes
+
+### Authentication & Authorization (100-199)
+- `ERR-UNAUTHORIZED-ACCESS (u100)`: Caller lacks necessary permissions
+- `ERR-INSUFFICIENT-PERMISSIONS (u101)`: Insufficient privileges for operation
+- `ERR-INVALID-CALLER (u102)`: Invalid caller identity
+- `ERR-NOT-CONTRACT-OWNER (u103)`: Operation requires contract owner
+
+### Data Validation (200-299)
+- `ERR-INVALID-PATIENT-DATA (u200)`: Patient data validation failed
+- `ERR-INVALID-PROVIDER-DATA (u201)`: Provider data validation failed
+- `ERR-INVALID-CLINICAL-DATA (u202)`: Clinical data validation failed
+- `ERR-MALFORMED-PARAMETERS (u203)`: Invalid function parameters
+- `ERR-EMPTY-REQUIRED-FIELD (u204)`: Required field is empty
+- `ERR-INVALID-STRING-LENGTH (u205)`: String length out of bounds
+- `ERR-INVALID-TIMESTAMP (u206)`: Invalid timestamp value
+
+### Entity Management (300-399)
+- `ERR-PATIENT-NOT-FOUND (u300)`: Patient does not exist
+- `ERR-PROVIDER-NOT-REGISTERED (u301)`: Provider not registered
+- `ERR-PROVIDER-NOT-VERIFIED (u302)`: Provider not verified
+- `ERR-CLINICAL-RECORD-NOT-FOUND (u303)`: Clinical record not found
+- `ERR-ENTITY-ALREADY-EXISTS (u304)`: Entity already exists
+- `ERR-ENTITY-INACTIVE (u305)`: Entity is inactive
+- `ERR-PATIENT-ACCOUNT-SUSPENDED (u306)`: Patient account suspended
+- `ERR-PROVIDER-SUSPENDED (u307)`: Provider suspended
+
+### Consent Management (400-499)
+- `ERR-CONSENT-NOT-GRANTED (u400)`: Consent not granted
+- `ERR-CONSENT-EXPIRED (u401)`: Consent has expired
+- `ERR-CONSENT-ALREADY-REVOKED (u402)`: Consent already revoked
+- `ERR-CONSENT-NOT-REVOCABLE (u403)`: Consent cannot be revoked
+- `ERR-CONSENT-DURATION-TOO-SHORT (u404)`: Consent duration too short
+- `ERR-CONSENT-DURATION-TOO-LONG (u405)`: Consent duration too long
+- `ERR-TOO-MANY-DATA-TYPES (u406)`: Too many data types specified
+
+## System Configuration
+
+### Constants
+- **Maximum Consent Duration**: 52,560 blocks (~1 year)
+- **Minimum Consent Duration**: 144 blocks (~1 day)
+- **Maximum Data Types Per Consent**: 10
+- **Audit Log Retention Period**: 2,102,400 blocks (~4 years)
+- **Maximum Privacy Level**: 3
+- **Maximum Sensitivity Level**: 4
+- **Maximum Consent Scope Level**: 3
+- **Maximum Specializations**: 5
+
+## Public Functions
+
+### Patient Management
+
+#### `register-new-patient`
+```clarity
+(register-new-patient 
+  (patient-id (string-ascii 64)) 
+  (full-name (string-ascii 128)) 
+  (birth-date uint))
+```
+Registers a new patient in the system.
+
+**Parameters:**
+- `patient-id`: Unique patient identifier
+- `full-name`: Patient's full name
+- `birth-date`: Birth date as block height
+
+**Returns:** `(ok patient-id)` or error
+
+#### `update-patient-privacy-settings`
+```clarity
+(update-patient-privacy-settings 
+  (patient-id (string-ascii 64)) 
+  (new-privacy-level uint))
+```
+Updates patient privacy settings (0-3).
+
+#### `deactivate-patient-account`
+```clarity
+(deactivate-patient-account (patient-id (string-ascii 64)))
+```
+Deactivates a patient account (patient only).
+
+### Healthcare Provider Management
+
+#### `register-healthcare-institution`
+```clarity
+(register-healthcare-institution 
+  (provider-id (string-ascii 64)) 
+  (institution-name (string-ascii 128)) 
+  (license-number (string-ascii 64))
+  (specializations (list 5 (string-ascii 16))))
+```
+Registers a healthcare provider (pending verification).
+
+#### `verify-healthcare-provider`
+```clarity
+(verify-healthcare-provider (provider-id (string-ascii 64)))
+```
+Verifies a healthcare provider (contract owner only).
+
+#### `suspend-healthcare-provider`
+```clarity
+(suspend-healthcare-provider (provider-id (string-ascii 64)))
+```
+Suspends a healthcare provider (contract owner only).
+
+#### `reactivate-healthcare-provider`
+```clarity
+(reactivate-healthcare-provider (provider-id (string-ascii 64)))
+```
+Reactivates a suspended provider (contract owner only).
+
+### Consent Management
+
+#### `grant-data-access-consent`
+```clarity
+(grant-data-access-consent 
+  (patient-id (string-ascii 64)) 
+  (provider-id (string-ascii 64)) 
+  (expiration-block uint) 
+  (permitted-data-types (list 10 (string-ascii 32)))
+  (scope-level uint))
+```
+Grants data access consent to a provider.
+
+**Requirements:**
+- Caller must be patient owner
+- Provider must be verified and operational
+- Duration within min/max bounds
+- Scope level 0-3
+
+#### `revoke-data-access-consent`
+```clarity
+(revoke-data-access-consent 
+  (patient-id (string-ascii 64)) 
+  (provider-id (string-ascii 64)))
+```
+Revokes previously granted consent.
+
+#### `extend-consent-duration`
+```clarity
+(extend-consent-duration 
+  (patient-id (string-ascii 64)) 
+  (provider-id (string-ascii 64))
+  (new-expiration-block uint))
+```
+Extends consent expiration time.
+
+### Clinical Data Management
+
+#### `store-clinical-data-record`
+```clarity
+(store-clinical-data-record 
+  (record-id (string-ascii 64))
+  (patient-id (string-ascii 64))
+  (provider-id (string-ascii 64))
+  (content-hash (buff 32))
+  (data-category (string-ascii 32))
+  (encryption-status bool)
+  (metadata-info (string-ascii 256))
+  (sensitivity-level uint))
+```
+Stores a new clinical data record.
+
+**Requirements:**
+- Caller must be provider owner
+- Provider must be verified and operational
+- Patient must exist
+- Record ID must be unique
+
+#### `access-clinical-data-record`
+```clarity
+(access-clinical-data-record 
+  (record-id (string-ascii 64)) 
+  (requesting-provider-id (string-ascii 64)))
+```
+Accesses a clinical data record.
+
+**Requirements:**
+- Caller must be provider owner
+- Provider must be verified and operational
+- Must have valid consent OR be original provider
+- Record must exist
+
+### Emergency Functions
+
+#### `emergency-revoke-all-consents`
+```clarity
+(emergency-revoke-all-consents (patient-id (string-ascii 64)))
+```
+Emergency revocation of all consents (patient or contract owner).
+
+## Read-Only Functions
+
+### Patient Queries
+- `get-patient-profile`: Get patient profile data
+- `check-patient-exists`: Check if patient exists
+- `get-patient-privacy-level`: Get patient privacy level
+
+### Provider Queries
+- `get-healthcare-provider-profile`: Get provider profile
+- `check-provider-exists`: Check if provider exists
+- `check-provider-verification-status`: Get verification status
+- `check-provider-operational-status`: Get operational status
+
+### Consent Queries
+- `get-consent-details`: Get consent details
+- `check-consent-authorization`: Check if consent is valid
+- `get-consent-expiration-time`: Get consent expiration
+- `check-consent-is-active`: Check if consent is currently active
+
+### Clinical Data Queries
+- `get-clinical-record-metadata`: Get record metadata
+- `get-clinical-record-patient`: Get patient ID for record
+- `get-clinical-record-provider`: Get provider ID for record
+- `check-clinical-record-exists`: Check if record exists
+
+### Audit Trail Queries
+- `get-audit-log-entry`: Get specific audit log entry
+- `get-latest-audit-sequence-number`: Get latest audit sequence
+
+### System Queries
+- `get-contract-statistics`: Get contract statistics
+- `get-total-patients`: Get total registered patients
+- `get-total-providers`: Get total certified providers
+- `get-contract-owner`: Get contract owner address
+- `get-system-limits`: Get system configuration limits
+
+## Usage Examples
+
+### Register a Patient
+```clarity
+(contract-call? .Medical-Authorization-Chain register-new-patient 
+  "PAT-001" 
+  "John Doe" 
+  u1000000)
+```
+
+### Register a Healthcare Provider
+```clarity
+(contract-call? .Medical-Authorization-Chain register-healthcare-institution
+  "PROV-001"
+  "General Hospital"
+  "LIC-12345"
+  (list "CARDIO" "NEURO"))
+```
+
+### Grant Consent
+```clarity
+(contract-call? .Medical-Authorization-Chain grant-data-access-consent
+  "PAT-001"
+  "PROV-001"
+  u1052560  ;; ~1 year from now
+  (list "LAB-RESULTS" "IMAGING" "MEDICATIONS")
+  u2)  ;; Scope level 2
+```
+
+### Store Clinical Record
+```clarity
+(contract-call? .Medical-Authorization-Chain store-clinical-data-record
+  "REC-001"
+  "PAT-001"
+  "PROV-001"
+  0x1234567890abcdef  ;; Content hash
+  "LAB-RESULTS"
+  true  ;; Encrypted
+  "Blood test results from annual checkup"
+  u3)  ;; Sensitivity level 3
+```
+
+### Access Clinical Record
+```clarity
+(contract-call? .Medical-Authorization-Chain access-clinical-data-record
+  "REC-001"
+  "PROV-001")
+```
+
+## Security Considerations
+
+### Access Control
+- Patient data can only be accessed with valid consent
+- Providers must be verified before accessing data
+- Original provider can always access their own records
+- Contract owner has administrative privileges
+
+### Privacy
+- All clinical data is stored as hash references
+- Actual data should be encrypted off-chain
+- Multiple privacy levels supported (0-3)
+- Patients control their privacy settings
+
+### Audit Trail
+- All operations are logged
+- Immutable audit history
+- Includes timestamp, actor, action, and result
+- Failed access attempts are logged
+
+### Consent Management
+- Time-limited consent with min/max bounds
+- Granular data category permissions
+- Revocable by patient at any time
+- Automatic expiration checking
